@@ -1,0 +1,226 @@
+{
+  "endpoint_path": "/webhook/shopify-order-created",
+  "demo_hmac_secret_note": "For local testing before connecting a live Shopify store, set Hmac Secret in your n8n Crypto account to any test secret (e.g. shpss_test_demo_secret_2026) and sign the raw JSON bytes with HMAC-SHA256 (base64) in header X-Shopify-Hmac-Sha256.",
+  "test_cases": [
+    {
+      "test_id": "fraud_hold_cross_border",
+      "expected_lane": "FRAUD_HOLD",
+      "expected_risk_score": 100,
+      "expected_db_action": "Inserts 1 row in shopify_orders (lane=FRAUD_HOLD) + 1 row in shopify_order_items",
+      "expected_slack": "[FRAUD HOLD] card with signals, neutral verification email draft, and Shopify Admin button",
+      "shop_domain": "kestrel-gear-dev.myshopify.com",
+      "payload": {
+        "id": 589120441001,
+        "name": "#1041",
+        "order_number": 1041,
+        "email": "buyer.fastship88@mail.com",
+        "created_at": "2026-12-23T14:12:09Z",
+        "currency": "USD",
+        "subtotal_price": "1250.00",
+        "total_discounts": "0.00",
+        "total_tax": "0.00",
+        "total_price": "1285.00",
+        "financial_status": "paid",
+        "test": true,
+        "customer": {
+          "id": 70112201,
+          "first_name": "Victor",
+          "last_name": "Cole",
+          "email": "buyer.fastship88@mail.com",
+          "orders_count": 1,
+          "total_spent": "1285.00"
+        },
+        "billing_address": {
+          "name": "Victor Cole",
+          "country_code": "US"
+        },
+        "shipping_address": {
+          "name": "Victor Cole",
+          "country_code": "NG"
+        },
+        "shipping_lines": [
+          {
+            "title": "DHL Express Overnight",
+            "price": "35.00"
+          }
+        ],
+        "line_items": [
+          {
+            "sku": "PRO-ANC-HEADSET",
+            "title": "Studio ANC Wireless Headset",
+            "quantity": 10,
+            "price": "125.00"
+          }
+        ]
+      }
+    },
+    {
+      "test_id": "vip_repeat_customer",
+      "expected_lane": "VIP",
+      "expected_risk_score": 0,
+      "expected_db_action": "Inserts 1 row in shopify_orders (lane=VIP) + 2 rows in shopify_order_items",
+      "expected_slack": "[VIP ORDER] card with priority fulfillment note and personal thank-you email draft",
+      "shop_domain": "kestrel-gear-dev.myshopify.com",
+      "payload": {
+        "id": 589120441002,
+        "name": "#1042",
+        "order_number": 1042,
+        "email": "claire.bennett@studio-north.ca",
+        "created_at": "2026-12-23T15:04:33Z",
+        "currency": "USD",
+        "subtotal_price": "610.00",
+        "total_discounts": "0.00",
+        "total_tax": "30.50",
+        "total_price": "640.50",
+        "financial_status": "paid",
+        "test": true,
+        "customer": {
+          "id": 70110044,
+          "first_name": "Claire",
+          "last_name": "Bennett",
+          "email": "claire.bennett@studio-north.ca",
+          "orders_count": 7,
+          "total_spent": "2490.00"
+        },
+        "billing_address": {
+          "name": "Claire Bennett",
+          "country_code": "CA"
+        },
+        "shipping_address": {
+          "name": "Claire Bennett",
+          "country_code": "CA"
+        },
+        "shipping_lines": [
+          {
+            "title": "Standard Tracked Parcel",
+            "price": "0.00"
+          }
+        ],
+        "line_items": [
+          {
+            "sku": "DESK-DOCK-TB4",
+            "title": "Thunderbolt 4 Aluminum Dock",
+            "quantity": 2,
+            "price": "260.00"
+          },
+          {
+            "sku": "CABLE-BRAID-2M",
+            "title": "Braided USB-C Pro Cable (2m)",
+            "quantity": 2,
+            "price": "45.00"
+          }
+        ]
+      }
+    },
+    {
+      "test_id": "standard_clean_order",
+      "expected_lane": "STANDARD",
+      "expected_risk_score": 0,
+      "expected_db_action": "Inserts 1 row in shopify_orders (lane=STANDARD) + 1 row in shopify_order_items",
+      "expected_slack": "None (skips Gemini and Slack to save tokens and keep channel quiet)",
+      "shop_domain": "kestrel-gear-dev.myshopify.com",
+      "payload": {
+        "id": 589120441003,
+        "name": "#1043",
+        "order_number": 1043,
+        "email": "lukas.weber@t-online.de",
+        "created_at": "2026-12-23T15:39:51Z",
+        "currency": "EUR",
+        "subtotal_price": "75.00",
+        "total_discounts": "0.00",
+        "total_tax": "14.25",
+        "total_price": "89.25",
+        "financial_status": "paid",
+        "test": true,
+        "customer": {
+          "id": 70110988,
+          "first_name": "Lukas",
+          "last_name": "Weber",
+          "email": "lukas.weber@t-online.de",
+          "orders_count": 2,
+          "total_spent": "164.00"
+        },
+        "billing_address": {
+          "name": "Lukas Weber",
+          "country_code": "DE"
+        },
+        "shipping_address": {
+          "name": "Lukas Weber",
+          "country_code": "DE"
+        },
+        "shipping_lines": [
+          {
+            "title": "DHL Paket",
+            "price": "0.00"
+          }
+        ],
+        "line_items": [
+          {
+            "sku": "CASE-TRAVEL-S",
+            "title": "Hard-Shell Travel Case",
+            "quantity": 1,
+            "price": "75.00"
+          }
+        ]
+      }
+    },
+    {
+      "test_id": "duplicate_vip_replay",
+      "expected_lane": "VIP (suppressed duplicate)",
+      "expected_risk_score": 0,
+      "expected_db_action": "Blocked by UNIQUE(shopify_order_id) — 0 new rows inserted",
+      "expected_slack": "None (duplicate webhook delivery suppressed before Gemini & Slack)",
+      "shop_domain": "kestrel-gear-dev.myshopify.com",
+      "payload": {
+        "id": 589120441002,
+        "name": "#1042",
+        "order_number": 1042,
+        "email": "claire.bennett@studio-north.ca",
+        "created_at": "2026-12-23T15:04:33Z",
+        "currency": "USD",
+        "subtotal_price": "610.00",
+        "total_discounts": "0.00",
+        "total_tax": "30.50",
+        "total_price": "640.50",
+        "financial_status": "paid",
+        "test": true,
+        "customer": {
+          "id": 70110044,
+          "first_name": "Claire",
+          "last_name": "Bennett",
+          "email": "claire.bennett@studio-north.ca",
+          "orders_count": 7,
+          "total_spent": "2490.00"
+        },
+        "billing_address": {
+          "name": "Claire Bennett",
+          "country_code": "CA"
+        },
+        "shipping_address": {
+          "name": "Claire Bennett",
+          "country_code": "CA"
+        },
+        "shipping_lines": [
+          {
+            "title": "Standard Tracked Parcel",
+            "price": "0.00"
+          }
+        ],
+        "line_items": [
+          {
+            "sku": "DESK-DOCK-TB4",
+            "title": "Thunderbolt 4 Aluminum Dock",
+            "quantity": 2,
+            "price": "260.00"
+          },
+          {
+            "sku": "CABLE-BRAID-2M",
+            "title": "Braided USB-C Pro Cable (2m)",
+            "quantity": 2,
+            "price": "45.00"
+          }
+        ]
+      }
+    }
+  ]
+}

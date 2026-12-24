@@ -1,0 +1,133 @@
+{
+  "name": "Global Error Handler - Shopify Ops",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Global Error Handler (Slack)\n- Reusable across workflows via **Settings -> Error Workflow**.\n- Posts Block Kit failure alerts to `#ops-alerts`.",
+        "height": 340,
+        "width": 940,
+        "color": 1
+      },
+      "id": "d4a4b1b2-ac4d-550f-bbb6-6d1bd6c85821",
+      "name": "Sticky Note - Slack Error Handler",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Setup\n1. Attach your Slack Bot credential and replace `YOUR_SLACK_OPS_CHANNEL_ID`.\n2. Link this workflow in `Shopify Order Fraud & VIP Ops` under **Workflow Settings -> Error Workflow**.",
+        "height": 150,
+        "width": 940,
+        "color": 7
+      },
+      "id": "7da3e620-1c8c-59f2-b9ff-ea380affbba0",
+      "name": "Sticky Note - Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        490
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "2a05c001-209f-5ac3-b943-2b3ff5553ea2",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        40,
+        270
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Format n8n Error Trigger payload as Slack Block Kit JSON.\n\nfunction escMrkdwn(str) {\n  return String(str || '')\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;');\n}\n\nfunction trunc(str, maxLen) {\n  const s = String(str || '').trim();\n  return s.length > maxLen ? `${s.slice(0, maxLen - 3)}...` : s;\n}\n\nreturn $input.all().map((item) => {\n  const payload = item.json || {};\n  const execution = payload.execution || {};\n  const error = execution.error || payload.error || {};\n  const workflow = payload.workflow || {};\n\n  const workflowName = String(workflow.name || 'Unknown Workflow').trim();\n  const failingNode = String(\n    execution.lastNodeExecuted || (error.node && error.node.name) || 'Unknown Node'\n  ).trim();\n  const errorMessage = String(error.message || 'No error message provided.').trim();\n  const executionId = String(execution.id || 'N/A').trim();\n  const executionUrl = String(execution.url || '').trim();\n\n  const blocks = [\n    {\n      type: 'header',\n      text: { type: 'plain_text', text: trunc(`[ERROR] ${workflowName}`, 150), emoji: false },\n    },\n    {\n      type: 'section',\n      fields: [\n        { type: 'mrkdwn', text: `*Failing Node:*\\n\\`${escMrkdwn(failingNode)}\\`` },\n        { type: 'mrkdwn', text: `*Execution ID:*\\n\\`${escMrkdwn(executionId)}\\`` },\n      ],\n    },\n    {\n      type: 'section',\n      text: {\n        type: 'mrkdwn',\n        text: `*Message:*\\n\\`\\`\\`${escMrkdwn(trunc(errorMessage, 1200))}\\`\\`\\``,\n      },\n    },\n  ];\n\n  if (executionUrl && /^https?:\\/\\//i.test(executionUrl)) {\n    blocks.push({\n      type: 'actions',\n      elements: [\n        {\n          type: 'button',\n          text: { type: 'plain_text', text: 'Open Execution', emoji: false },\n          url: executionUrl,\n        },\n      ],\n    });\n  }\n\n  return {\n    json: {\n      blocks_payload: JSON.stringify({ blocks }),\n      fallback_text: `[ERROR] ${workflowName} failed at ${failingNode}: ${trunc(errorMessage, 120)}`,\n    },\n  };\n});\n"
+      },
+      "id": "a6b7f5f7-93b4-5a37-bd5e-134e8864513c",
+      "name": "Format Slack Error Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        270
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "YOUR_SLACK_OPS_CHANNEL_ID",
+          "mode": "id"
+        },
+        "messageType": "block",
+        "blocksUi": "={{ $json.blocks_payload }}",
+        "text": "={{ $json.fallback_text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "d71e9dbc-4159-551c-a755-db0cd2b28e98",
+      "name": "Slack: Post Ops Error Alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        620,
+        270
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "YOUR_SLACK_CREDENTIAL_ID",
+          "name": "Slack account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Format Slack Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Slack Error Alert": {
+      "main": [
+        [
+          {
+            "node": "Slack: Post Ops Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "saveExecutionProgress": false,
+    "timezone": "UTC"
+  },
+  "versionId": "cabf419b-ffe4-5a37-be75-5f22ff6fdfcc",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {},
+  "tags": []
+}
